@@ -1,38 +1,62 @@
-name: 🧪 Test snap can be built
-
+name: Build and test installed snap
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build snap
-        uses: snapcore/action-build@v1
-        id: snapcraft
-
-      - name: Show log on build failure
-        if: ${{ failure() }}
-        run: |
-          cat /home/runner/.local/state/snapcraft/log/snapcraft*.log
-          exit 1
-
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build with LXD
+        uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
+        id: build
+        with:
+          snapcraft-args: --use-lxd
       - name: Review snap
-        uses: diddlesnaps/snapcraft-review-action@v1
+        uses: diddlesnaps/snapcraft-review-action@v1.3.1
         with:
-          snap: ${{ steps.snapcraft.outputs.snap }}
+          snap: ${{ steps.build.outputs.snap }}
           isClassic: 'false'
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      - name: Install strict snap and desktop test dependencies
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox xdotool wmctrl x11-utils python3-pil python3-yaml dbus-user-session
+          sudo snap install --dangerous "$SNAP_FILE"
+          sudo snap disconnect x16emu:network
+          sudo snap disconnect x16emu:network-bind
+          snap connections x16emu | tee test-connections.txt
+      - name: Verify installed ROM pair, BASIC execution and reopening
+        run: |
+          mkdir -p test-results
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          test -S "$XDG_RUNTIME_DIR/bus"
+          systemctl --user start dbus.service
+          export X16_DISPOSABLE_TEST=1
+          xvfb-run -a -s '-screen 0 1280x1000x24 -ac' sh -eu -c '
+            openbox > test-results/window-manager.log 2>&1 &
+            wm=$!
+            trap "kill $wm || true" EXIT
+            python3 scripts/installed-test.py
+          '
+      - name: Retain snap and test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: snap
-          path: ${{ steps.snapcraft.outputs.snap }}
+          name: snap-amd64
+          path: |
+            ${{ steps.build.outputs.snap }}
+            test-results/
+            test-connections.txt
+            /home/runner/.local/state/snapcraft/log/
+          retention-days: 14

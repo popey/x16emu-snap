@@ -5,11 +5,18 @@
 [![x16emu](https://snapcraft.io/x16emu/badge.svg)](https://snapcraft.io/x16emu)
 [![x16emu](https://snapcraft.io/x16emu/trending.svg?name=0)](https://snapcraft.io/x16emu)
 
-This repo contains the build recipe to compile [x16-emulator](https://github.com/x16community/x16-emulator) and [x16-roms](https://github.com/commanderx16/x16-rom.git). It uses [cc65](https://github.com/cc65/cc65) to build the x16-rom bundle.
+This repo contains the build recipe to compile [x16-emulator](https://github.com/X16Community/x16-emulator) and [x16-roms](https://github.com/X16Community/x16-rom). It uses [cc65](https://github.com/cc65/cc65) to build the x16-rom bundle.
 
-This will build stable releases when upstream release new versions of the ROM and emulator. It also builds (~daily) 'edge' builds of master in both repositories. 
+The recipe pins a matching r49 emulator and ROM pair, plus the lzsa build helper,
+by full Git commit. Update the recipe version, both source commits and the ROM's
+`RELEASE_VERSION` together in a reviewed PR after checking upstream compatibility.
+Builds do not query Store channels or select moving branches. Edge publication
+requires validation; stable promotion remains manual.
 
-They're pushed to the edge channel in the Snap Store. 
+CI builds with LXD, runs the official snap review, installs strictly, and checks
+installed source receipts, ROM hash, emulator version, a computed BASIC result,
+rendered startup, clean close and reopening. The disposable test account owns all
+fixtures. Runtime coverage excludes audio, SD-card images and game compatibility.
 
 [![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/x16emu)
 
