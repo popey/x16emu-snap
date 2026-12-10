@@ -58,9 +58,13 @@ try:
                     while True:
                         assert process.poll() is None, f'Emulator exited early: {process.returncode}'
                         output = log_path.read_text(errors='replace')
+                        # ISO echo renders BASIC's trailing cursor-right control
+                        # as literal \X1D. It is not part of the numeric result.
+                        plain_output = output.replace(r'\X1D', '')
                         # The echoed source contains separate quoted fragments and
                         # A, never this computed output line. Require execution.
-                        if re.search(r'^SNAPSTEAD-RESULT=\s*42\s*$', output, re.M):
+                        if re.search(r'^SNAPSTEAD-RESULT=\s*42\s*$', plain_output, re.M):
+                            assert 'ROM VER R' + expected_version in output, 'Wrong ROM boot version'
                             break
                         assert time.monotonic() < deadline, 'BASIC arithmetic did not execute'
                         time.sleep(0.25)
