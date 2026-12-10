@@ -1,6 +1,6 @@
 name: x16emu
 base: core22
-adopt-info: x16-emulator
+version: 'r49'
 summary: Commander X16 Emulator
 description: |
   This is an emulator for the Commander X16 computer system. 
@@ -40,7 +40,7 @@ parts:
   lzsa:
     plugin: make
     source: https://github.com/emmanuel-marty/lzsa.git
-    source-tag: 1.4.1
+    source-commit: 15ee2dfe118eeb8f7683ca44f64821c3a61ca1e5 # lzsa 1.4.1
     build-packages:
       - clang
     override-build: |
@@ -51,49 +51,27 @@ parts:
     after: [lzsa]
     plugin: make
     source: https://github.com/x16community/x16-rom.git
+    source-commit: ac5356c54586771c70ed25762ed5982894ce967d # r49
     build-packages:
       - cc65
-    override-pull: |
-      export PATH=$PATH:$CRAFT_STAGE/bin
-      craftctl default
-      last_committed_tag="$(git describe --tags --abbrev=0)"
-      echo $last_committed_tag
-      last_released_tag="$(snap info $SNAPCRAFT_PROJECT_NAME | awk '$1 == "latest/beta:" { print $2 }')"
-      echo $last_released_tag
-      # If the latest tag from the upstream project has not been released to
-      # beta, build that tag instead of master.
-      if [ "${last_committed_tag}" != "${last_released_tag}" ]; then
-        git fetch
-        git checkout "${last_committed_tag}"
-      fi
     override-build: |
-      make
-      install build/x16/rom.bin $CRAFT_PART_INSTALL/
+      export PATH="$CRAFT_STAGE/bin:$PATH"
+      make RELEASE_VERSION=49
+      install build/x16/rom.bin "$CRAFT_PART_INSTALL/"
+      git rev-parse HEAD > "$CRAFT_PART_INSTALL/x16-rom.commit"
+      sha256sum build/x16/rom.bin | cut -d ' ' -f 1 > "$CRAFT_PART_INSTALL/rom.sha256"
   x16-emulator:
     after: [x16-roms,alsa-pulseaudio]
     plugin: make
     source: https://github.com/x16community/x16-emulator.git
+    source-commit: af1024080ced455ea098b007aed43142c99e93da # r49
     build-packages:
       - libsdl2-dev
       - git
-    override-pull: |
-      craftctl default
-      last_committed_tag="$(git describe --tags --abbrev=0)"
-      echo $last_committed_tag
-      last_released_tag="$(snap info $SNAPCRAFT_PROJECT_NAME | awk '$1 == "latest/beta:" { print $2 }')"
-      echo $last_released_tag
-      if [ "${last_committed_tag}" != "${last_released_tag}" ]; then
-        git fetch
-        git checkout "${last_committed_tag}"
-        echo "Setting version to $last_committed_tag"
-        craftctl set version="${last_committed_tag}"
-      else
-        echo "Setting version to $(git rev-parse --short HEAD)"
-        craftctl set version="$(git rev-parse --short HEAD)"
-      fi
     override-build: |
       PATH=/usr/bin:$PATH make
-      cp x16emu $CRAFT_PART_INSTALL
+      cp x16emu "$CRAFT_PART_INSTALL/"
+      git rev-parse HEAD > "$CRAFT_PART_INSTALL/x16-emulator.commit"
     stage-packages:
       - libdecor-0-0
       - libsdl2-2.0-0
@@ -104,6 +82,7 @@ parts:
       - usr/lib/*/libSDL*
       - usr/lib/*/libXss*
       - x16emu
+      - x16-emulator.commit
 
 apps:
   x16emu:
